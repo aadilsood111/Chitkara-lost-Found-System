@@ -1,0 +1,21 @@
+{
+  "name": "chitkara-lost-and-found",
+  "version": "1.0.0",
+  "description": "Lost and Found System for Chitkara University Rajpura Punjab (24CAI0303 Back End Engineering)",
+  "scripts": {
+    "server": "cd server && npm run dev",
+    "client": "cd client && npm run dev",
+    "dev": "npm run server",
+    "build": "cd client && npm run build",
+    "install:all": "cd server && npm install && cd ../client && npm install"
+  },
+  "keywords": [
+    "mern",
+    "chitkara-university",
+    "lost-and-found",
+    "socketio",
+    "express"
+  ],
+  "author": "Chitkara Engineering Students (3-Member Team)",
+  "license": "ISC"
+}
