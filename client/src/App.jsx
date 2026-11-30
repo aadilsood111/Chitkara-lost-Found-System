@@ -7,14 +7,22 @@ import ReportFoundPage from './pages/ReportFoundPage';
 import MatchesPage from './pages/MatchesPage';
 import ChatPage from './pages/ChatPage';
 import BrowseItemsPage from './pages/BrowseItemsPage';
+import AdminPage from './pages/AdminPage';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 
 function App() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, isAdmin } = useAuth();
   const [activePage, setActivePage] = useState('dashboard');
   const [selectedLostItemForMatch, setSelectedLostItemForMatch] = useState(null);
   const [activeChatRoom, setActiveChatRoom] = useState(null);
+
+  // If admin logs in, default them to admin view if requested
+  React.useEffect(() => {
+    if (isAdmin && activePage === 'dashboard') {
+      // Keep dashboard accessible, but allow admin link
+    }
+  }, [isAdmin]);
 
   if (loading) {
     return (
@@ -27,7 +35,6 @@ function App() {
     );
   }
 
-  // If student is not logged in, render the official Chalkpad-style login page
   if (!isAuthenticated) {
     return <LoginPage />;
   }
@@ -89,6 +96,12 @@ function App() {
             setActivePage={setActivePage}
             setSelectedLostItemForMatch={setSelectedLostItemForMatch}
             setActiveChatRoom={setActiveChatRoom}
+          />
+        )}
+
+        {activePage === 'admin' && (
+          <AdminPage
+            setActivePage={setActivePage}
           />
         )}
       </main>

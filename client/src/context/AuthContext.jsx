@@ -3,30 +3,6 @@ import api from '../utils/api';
 
 const AuthContext = createContext();
 
-export const DEMO_STUDENTS = [
-  {
-    name: 'Aadil Sood',
-    rollNumber: '2410991201',
-    email: 'aadil.sood@chitkara.edu.in',
-    department: 'CUIET - Computer Science & Engineering',
-    role: 'Student'
-  },
-  {
-    name: 'Rohit Sharma',
-    rollNumber: '2410991202',
-    email: 'rohit.cuiet@chitkara.edu.in',
-    department: 'CUIET - AI & Machine Learning',
-    role: 'Student'
-  },
-  {
-    name: 'Simran Kaur',
-    rollNumber: '2410991203',
-    email: 'simran.k@chitkara.edu.in',
-    department: 'CUIET - Software Engineering',
-    role: 'Student'
-  }
-];
-
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('chitkara_auth_token'));
@@ -54,6 +30,7 @@ export const AuthProvider = ({ children }) => {
     fetchCurrentUser();
   }, []);
 
+  // Standard password login (Works for students and Admin)
   const login = async (identifier, password) => {
     const res = await api.post('/auth/login', { identifier, password });
     if (res.data.success) {
@@ -65,20 +42,55 @@ export const AuthProvider = ({ children }) => {
     return { success: false, message: res.data.message };
   };
 
-  const register = async (formData) => {
-    const res = await api.post('/auth/register', formData);
-    if (res.data.success) {
-      localStorage.setItem('chitkara_auth_token', res.data.token);
-      setToken(res.data.token);
-      setUser(res.data.user);
-      return { success: true, user: res.data.user };
+  // Send 6-digit OTP to student's email / roll number
+  const sendOtp = async (identifier, purpose = 'login') => {
+    try {
+      const res = await api.post('/auth/send-otp', { identifier, purpose });
+      return res.data;
+    } catch (err) {
+      return {
+        success: false,
+        message: err.response?.data?.message || 'Failed to send OTP.'
+      };
     }
-    return { success: false, message: res.data.message };
   };
 
-  const quickDemoLogin = async (index) => {
-    const student = DEMO_STUDENTS[index] || DEMO_STUDENTS[0];
-    return await login(student.rollNumber, 'password123');
+  // Verify OTP and complete login
+  const verifyOtpLogin = async (email, otp) => {
+    try {
+      const res = await api.post('/auth/verify-otp-login', { email, otp });
+      if (res.data.success) {
+        localStorage.setItem('chitkara_auth_token', res.data.token);
+        setToken(res.data.token);
+        setUser(res.data.user);
+        return { success: true, user: res.data.user };
+      }
+      return { success: false, message: res.data.message };
+    } catch (err) {
+      return {
+        success: false,
+        message: err.response?.data?.message || 'Invalid or expired OTP.'
+      };
+    }
+  };
+
+  // Student Registration (Sends official Welcome Email automatically)
+  const register = async (formData) => {
+    try {
+      const res = await api.post('/auth/register', formData);
+      if (res.data.success) {
+        localStorage.setItem('chitkara_auth_token', res.data.token);
+        setToken(res.data.token);
+        setUser(res.data.user);
+        return { success: true, user: res.data.user, message: res.data.message };
+      }
+      return { success: false, message: res.data.message };
+    } catch (err) {
+      return {
+        success: false,
+        message: err.response?.data?.message || 'Registration failed.'
+      };
+    }
   };
 
   const logout = () => {
@@ -94,10 +106,12 @@ export const AuthProvider = ({ children }) => {
         token,
         loading,
         login,
+        sendOtp,
+        verifyOtpLogin,
         register,
-        quickDemoLogin,
         logout,
-        isAuthenticated: !!user
+        isAuthenticated: !!user,
+        isAdmin: user?.role === 'admin'
       }}
     >
       {children}

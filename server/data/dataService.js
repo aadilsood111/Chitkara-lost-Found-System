@@ -1,164 +1,37 @@
 const fs = require('fs');
 const path = require('path');
+const bcrypt = require('bcryptjs');
 const { getStatus } = require('../config/db');
 const User = require('../models/User');
 const LostItem = require('../models/LostItem');
 const FoundItem = require('../models/FoundItem');
 const Chat = require('../models/Chat');
+const OTP = require('../models/OTP');
 
 const DATA_FILE = path.join(__dirname, 'store.json');
 
-// Initialize initial seed data if file doesn't exist
+// Initialize with ZERO fake data and only the verified Administrator account
 const getInitialData = () => {
+  const adminPasswordHash = bcrypt.hashSync('1234567890', 10);
   return {
     users: [
       {
-        id: 'user_aadil_01',
-        name: 'Aadil Sood',
-        rollNumber: '2410991201',
-        email: 'aadil.sood@chitkara.edu.in',
-        department: 'CUIET - Computer Science & Engineering',
-        phoneNumber: '9876543210',
-        password: '$2a$10$wT0lQn2XbL5mYI8vVv1A6e6J2ZJ/R.9u5.7t5a5u7v4m0s0q0w0w0', // password: password123
-        role: 'student',
-        createdAt: new Date().toISOString()
-      },
-      {
-        id: 'user_rohit_02',
-        name: 'Rohit Sharma',
-        rollNumber: '2410991202',
-        email: 'rohit.cuiet@chitkara.edu.in',
-        department: 'CUIET - AI & Machine Learning',
-        phoneNumber: '9812345678',
-        password: '$2a$10$wT0lQn2XbL5mYI8vVv1A6e6J2ZJ/R.9u5.7t5a5u7v4m0s0q0w0w0',
-        role: 'student',
-        createdAt: new Date().toISOString()
-      },
-      {
-        id: 'user_simran_03',
-        name: 'Simran Kaur',
-        rollNumber: '2410991203',
-        email: 'simran.k@chitkara.edu.in',
-        department: 'CUIET - Software Engineering',
-        phoneNumber: '9898989898',
-        password: '$2a$10$wT0lQn2XbL5mYI8vVv1A6e6J2ZJ/R.9u5.7t5a5u7v4m0s0q0w0w0',
-        role: 'student',
+        id: 'admin_01',
+        _id: 'admin_01',
+        name: 'Chitkara System Administrator',
+        rollNumber: 'ADMIN001',
+        email: 'admin@chitkara.edu.in',
+        department: 'University Administration & Security (Rajpura)',
+        phoneNumber: '01762507084',
+        password: adminPasswordHash,
+        role: 'admin',
         createdAt: new Date().toISOString()
       }
     ],
-    lostItems: [
-      {
-        id: 'lost_01',
-        user: 'user_aadil_01',
-        userName: 'Aadil Sood',
-        userEmail: 'aadil.sood@chitkara.edu.in',
-        userPhone: '9876543210',
-        title: 'Apple AirPods Pro (White case with blue silicone cover)',
-        category: 'Electronics & Gadgets',
-        suspectedLocations: [
-          'Square One Cafeteria / Food Court',
-          'Edison Block (2nd Floor Lab 204)',
-          'Central Library (Curie Block)'
-        ],
-        primaryLocation: 'Square One Cafeteria',
-        dateLost: new Date(Date.now() - 3600000 * 4).toISOString(),
-        approxTime: '11:30 AM',
-        color: 'White',
-        brand: 'Apple',
-        description: 'Lost my white AirPods Pro. Case has a small cartoon astronaut sticker on the back and a blue carabiner attached.',
-        uniqueIdentifyingMarks: 'Astronaut sticker on back, serial ends with 498',
-        imageUrl: '',
-        status: 'open',
-        createdAt: new Date(Date.now() - 3600000 * 4).toISOString()
-      },
-      {
-        id: 'lost_02',
-        user: 'user_simran_03',
-        userName: 'Simran Kaur',
-        userEmail: 'simran.k@chitkara.edu.in',
-        userPhone: '9898989898',
-        title: 'Chitkara Student ID Card & Metro Pass in Red Lanyard',
-        category: 'ID Card & Documents',
-        suspectedLocations: [
-          'Edison Block (Ground Floor Audi)',
-          'Bus Bay / Parking Area',
-          'Galileo Block'
-        ],
-        primaryLocation: 'Edison Block',
-        dateLost: new Date(Date.now() - 3600000 * 24).toISOString(),
-        approxTime: '09:15 AM',
-        color: 'Red & White',
-        brand: 'Chitkara University',
-        description: 'Official Chitkara University RFID ID Card with name Simran Kaur (Roll 2410991203) along with hostel mess card.',
-        uniqueIdentifyingMarks: 'Roll number 2410991203 embossed',
-        imageUrl: '',
-        status: 'open',
-        createdAt: new Date(Date.now() - 3600000 * 24).toISOString()
-      }
-    ],
-    foundItems: [
-      {
-        id: 'found_01',
-        finder: 'user_rohit_02',
-        finderName: 'Rohit Sharma',
-        finderEmail: 'rohit.cuiet@chitkara.edu.in',
-        finderPhone: '9812345678',
-        title: 'White Apple AirPods with Silicone Sleeve',
-        category: 'Electronics & Gadgets',
-        foundLocation: 'Square One Cafeteria / Food Court',
-        dateFound: new Date(Date.now() - 3600000 * 2).toISOString(),
-        approxTime: '01:00 PM',
-        color: 'White',
-        brand: 'Apple',
-        description: 'Found on table 12 near Subway in Square One. Kept safely with me.',
-        custodyStatus: 'With Finder',
-        imageUrl: '',
-        status: 'available',
-        claimedBy: null,
-        createdAt: new Date(Date.now() - 3600000 * 2).toISOString()
-      },
-      {
-        id: 'found_02',
-        finder: 'user_rohit_02',
-        finderName: 'Rohit Sharma',
-        finderEmail: 'rohit.cuiet@chitkara.edu.in',
-        finderPhone: '9812345678',
-        title: 'Chitkara University Student RFID ID Card (Simran Kaur)',
-        category: 'ID Card & Documents',
-        foundLocation: 'Edison Block (Ground Floor Audi)',
-        dateFound: new Date(Date.now() - 3600000 * 18).toISOString(),
-        approxTime: '02:30 PM',
-        color: 'Red & White',
-        brand: 'Chitkara University',
-        description: 'Found on the first row of Edison Auditorium after backend lecture. Submitted at Edison Block reception desk.',
-        custodyStatus: 'Submitted at Department Reception',
-        imageUrl: '',
-        status: 'available',
-        claimedBy: null,
-        createdAt: new Date(Date.now() - 3600000 * 18).toISOString()
-      },
-      {
-        id: 'found_03',
-        finder: 'user_aadil_01',
-        finderName: 'Aadil Sood',
-        finderEmail: 'aadil.sood@chitkara.edu.in',
-        finderPhone: '9876543210',
-        title: 'Casio Scientific Calculator FX-991EX',
-        category: 'Electronics & Gadgets',
-        foundLocation: 'Galileo Block (Room 302)',
-        dateFound: new Date(Date.now() - 3600000 * 10).toISOString(),
-        approxTime: '04:15 PM',
-        color: 'Black',
-        brand: 'Casio',
-        description: 'Found under desk row 3 in Galileo 302. Has name initials "R.V." scratched on the back.',
-        custodyStatus: 'With Finder',
-        imageUrl: '',
-        status: 'available',
-        claimedBy: null,
-        createdAt: new Date(Date.now() - 3600000 * 10).toISOString()
-      }
-    ],
-    chats: []
+    lostItems: [],
+    foundItems: [],
+    chats: [],
+    otps: []
   };
 };
 
@@ -170,9 +43,31 @@ const readLocalData = () => {
       return initial;
     }
     const raw = fs.readFileSync(DATA_FILE, 'utf-8');
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    
+    // Ensure admin exists in users list
+    if (!parsed.users || !parsed.users.some(u => u.email === 'admin@chitkara.edu.in')) {
+      const adminPasswordHash = bcrypt.hashSync('1234567890', 10);
+      parsed.users = parsed.users || [];
+      parsed.users.unshift({
+        id: 'admin_01',
+        _id: 'admin_01',
+        name: 'Chitkara System Administrator',
+        rollNumber: 'ADMIN001',
+        email: 'admin@chitkara.edu.in',
+        department: 'University Administration & Security (Rajpura)',
+        phoneNumber: '01762507084',
+        password: adminPasswordHash,
+        role: 'admin',
+        createdAt: new Date().toISOString()
+      });
+      writeLocalData(parsed);
+    }
+
+    if (!parsed.otps) parsed.otps = [];
+    return parsed;
   } catch (err) {
-    console.error('Error reading local data file, initializing fresh store:', err);
+    console.error('Error reading local data file, initializing fresh clean store:', err);
     const initial = getInitialData();
     fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2));
     return initial;
@@ -199,7 +94,7 @@ const findUserByEmailOrRoll = async (identifier) => {
   } else {
     const data = readLocalData();
     return data.users.find(
-      u => u.email.toLowerCase() === norm || u.rollNumber.toUpperCase() === normUpper
+      u => (u.email && u.email.toLowerCase() === norm) || (u.rollNumber && u.rollNumber.toUpperCase() === normUpper)
     ) || null;
   }
 };
@@ -235,6 +130,104 @@ const createUser = async (userData) => {
     data.users.push(newUser);
     writeLocalData(data);
     return newUser;
+  }
+};
+
+const getAllUsers = async () => {
+  if (getStatus()) {
+    return await User.find().select('-password').sort({ createdAt: -1 });
+  } else {
+    const data = readLocalData();
+    return data.users.map(({ password, ...u }) => u);
+  }
+};
+
+const deleteUser = async (userId) => {
+  if (getStatus()) {
+    return await User.findByIdAndDelete(userId);
+  } else {
+    const data = readLocalData();
+    const index = data.users.findIndex(u => u.id === userId || u._id === userId);
+    if (index !== -1) {
+      const removed = data.users.splice(index, 1)[0];
+      writeLocalData(data);
+      return removed;
+    }
+    return null;
+  }
+};
+
+// ==================== OTP OPERATIONS ====================
+const saveOtp = async ({ email, otp, purpose = 'login' }) => {
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes from now
+
+  if (getStatus()) {
+    // Upsert OTP record
+    await OTP.deleteMany({ email: email.toLowerCase() });
+    const newOtp = new OTP({
+      email: email.toLowerCase(),
+      otp,
+      purpose,
+      expiresAt
+    });
+    return await newOtp.save();
+  } else {
+    const data = readLocalData();
+    if (!data.otps) data.otps = [];
+    // Remove existing OTPs for this email
+    data.otps = data.otps.filter(o => o.email.toLowerCase() !== email.toLowerCase());
+    const otpRecord = {
+      email: email.toLowerCase(),
+      otp,
+      purpose,
+      expiresAt: expiresAt.toISOString(),
+      createdAt: new Date().toISOString()
+    };
+    data.otps.push(otpRecord);
+    writeLocalData(data);
+    return otpRecord;
+  }
+};
+
+const verifyOtp = async ({ email, otp, purpose }) => {
+  const normEmail = email.trim().toLowerCase();
+  const now = new Date();
+
+  if (getStatus()) {
+    const query = { email: normEmail, otp: otp.trim() };
+    if (purpose) query.purpose = purpose;
+    const record = await OTP.findOne(query);
+    if (!record) return { valid: false, message: 'Invalid OTP code entered.' };
+    if (record.expiresAt < now) {
+      await OTP.deleteOne({ _id: record._id });
+      return { valid: false, message: 'OTP has expired. Please request a new code.' };
+    }
+    // Delete OTP once consumed
+    await OTP.deleteOne({ _id: record._id });
+    return { valid: true };
+  } else {
+    const data = readLocalData();
+    if (!data.otps) return { valid: false, message: 'Invalid OTP entered.' };
+
+    const index = data.otps.findIndex(
+      o => o.email === normEmail && o.otp === otp.trim() && (!purpose || o.purpose === purpose)
+    );
+
+    if (index === -1) {
+      return { valid: false, message: 'Invalid OTP code entered.' };
+    }
+
+    const record = data.otps[index];
+    if (new Date(record.expiresAt) < now) {
+      data.otps.splice(index, 1);
+      writeLocalData(data);
+      return { valid: false, message: 'OTP has expired. Please request a new code.' };
+    }
+
+    // Delete once consumed
+    data.otps.splice(index, 1);
+    writeLocalData(data);
+    return { valid: true };
   }
 };
 
@@ -283,6 +276,35 @@ const getLostItemById = async (id) => {
   }
 };
 
+const deleteLostItem = async (id) => {
+  if (getStatus()) {
+    return await LostItem.findByIdAndDelete(id);
+  } else {
+    const data = readLocalData();
+    const index = data.lostItems.findIndex(i => i.id === id || i._id === id);
+    if (index !== -1) {
+      const removed = data.lostItems.splice(index, 1)[0];
+      writeLocalData(data);
+      return removed;
+    }
+    return null;
+  }
+};
+
+const updateLostItemStatus = async (id, status) => {
+  if (getStatus()) {
+    return await LostItem.findByIdAndUpdate(id, { status }, { new: true });
+  } else {
+    const data = readLocalData();
+    const item = data.lostItems.find(i => i.id === id || i._id === id);
+    if (item) {
+      item.status = status;
+      writeLocalData(data);
+    }
+    return item;
+  }
+};
+
 // ==================== FOUND ITEMS ====================
 const createFoundItem = async (itemData) => {
   if (getStatus()) {
@@ -328,15 +350,36 @@ const getFoundItemById = async (id) => {
   }
 };
 
+const deleteFoundItem = async (id) => {
+  if (getStatus()) {
+    return await FoundItem.findByIdAndDelete(id);
+  } else {
+    const data = readLocalData();
+    const index = data.foundItems.findIndex(i => i.id === id || i._id === id);
+    if (index !== -1) {
+      const removed = data.foundItems.splice(index, 1)[0];
+      writeLocalData(data);
+      return removed;
+    }
+    return null;
+  }
+};
+
+const updateFoundItemStatus = async (id, status) => {
+  if (getStatus()) {
+    return await FoundItem.findByIdAndUpdate(id, { status }, { new: true });
+  } else {
+    const data = readLocalData();
+    const item = data.foundItems.find(i => i.id === id || i._id === id);
+    if (item) {
+      item.status = status;
+      writeLocalData(data);
+    }
+    return item;
+  }
+};
+
 // ==================== SMART MATCHMAKING ALGORITHM ====================
-/**
- * Matches a lost item against available found items.
- * Criteria:
- * 1. Category exact match (Base 50%)
- * 2. Suspected Locations (3 places user entered) vs Found Location (+30% match if any matches)
- * 3. Color matching (+10%)
- * 4. Text keyword similarity (+10%)
- */
 const findMatchesForLostItem = async (lostItem) => {
   const foundItems = await getAllFoundItems({ status: 'available' });
   const matches = [];
@@ -348,7 +391,6 @@ const findMatchesForLostItem = async (lostItem) => {
 
   for (const found of foundItems) {
     const foundCategory = (found.category || '').toLowerCase().trim();
-    // Only items of the same category are matched as per university workflow requirement
     if (foundCategory !== lostCategory) {
       continue;
     }
@@ -356,7 +398,6 @@ const findMatchesForLostItem = async (lostItem) => {
     let score = 50; // Base score for exact category match
     const matchReasons = ['Same Category: ' + found.category];
 
-    // Check location match against the 3 suspected places
     const foundLoc = (found.foundLocation || '').toLowerCase().trim();
     let matchedLocation = null;
 
@@ -365,7 +406,6 @@ const findMatchesForLostItem = async (lostItem) => {
         matchedLocation = place;
         break;
       }
-      // Check partial words (e.g. "Edison", "Square One", "Library", "Cafeteria")
       const placeTokens = place.split(/[\s,/]+/).filter(t => t.length > 3);
       if (placeTokens.some(t => foundLoc.includes(t))) {
         matchedLocation = place;
@@ -378,14 +418,12 @@ const findMatchesForLostItem = async (lostItem) => {
       matchReasons.push('Location Matched: Found at ' + found.foundLocation);
     }
 
-    // Check Color match
     const foundColor = (found.color || '').toLowerCase().trim();
     if (lostColor && foundColor && (foundColor.includes(lostColor) || lostColor.includes(foundColor))) {
       score += 10;
       matchReasons.push('Color Matched: ' + found.color);
     }
 
-    // Check Keyword / Brand match
     const foundText = (found.title + ' ' + (found.brand || '') + ' ' + (found.description || '')).toLowerCase();
     const matchedWords = lostKeywords.filter(w => foundText.includes(w));
     if (matchedWords.length > 0) {
@@ -402,7 +440,6 @@ const findMatchesForLostItem = async (lostItem) => {
     });
   }
 
-  // Sort by highest match score first
   matches.sort((a, b) => b.matchScore - a.matchScore);
   return matches;
 };
@@ -548,20 +585,53 @@ const getUserChats = async (userId) => {
   }
 };
 
+const getAdminMetrics = async () => {
+  const users = await getAllUsers();
+  const lost = await getAllLostItems();
+  const found = await getAllFoundItems();
+
+  const studentCount = users.filter(u => u.role !== 'admin').length;
+  const activeLost = lost.filter(i => i.status === 'open').length;
+  const resolvedLost = lost.filter(i => i.status === 'resolved').length;
+  const activeFound = found.filter(i => i.status === 'available').length;
+  const resolvedFound = found.filter(i => i.status === 'returned').length;
+
+  return {
+    totalUsers: studentCount,
+    totalLostReports: lost.length,
+    activeLostReports: activeLost,
+    resolvedLostReports: resolvedLost,
+    totalFoundReports: found.length,
+    activeFoundReports: activeFound,
+    resolvedFoundReports: resolvedFound,
+    totalReunited: resolvedLost + resolvedFound,
+    recoveryRate: lost.length > 0 ? Math.round((resolvedLost / lost.length) * 100) : 0
+  };
+};
+
 module.exports = {
   findUserByEmailOrRoll,
   findUserById,
   createUser,
+  getAllUsers,
+  deleteUser,
+  saveOtp,
+  verifyOtp,
   createLostItem,
   getAllLostItems,
   getLostItemById,
+  deleteLostItem,
+  updateLostItemStatus,
   createFoundItem,
   getAllFoundItems,
   getFoundItemById,
+  deleteFoundItem,
+  updateFoundItemStatus,
   findMatchesForLostItem,
   getOrCreateChatRoom,
   getChatByRoomId,
   addMessageToChat,
   markItemHandedOver,
-  getUserChats
+  getUserChats,
+  getAdminMetrics
 };

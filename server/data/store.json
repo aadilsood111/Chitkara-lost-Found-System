@@ -1,206 +1,32 @@
 {
   "users": [
     {
-      "id": "user_aadil_01",
+      "id": "admin_01",
+      "_id": "admin_01",
+      "name": "Chitkara System Administrator",
+      "rollNumber": "ADMIN001",
+      "email": "admin@chitkara.edu.in",
+      "department": "University Administration & Security (Rajpura)",
+      "phoneNumber": "01762507084",
+      "password": "$2a$10$wT0lQn2XbL5mYI8vVv1A6e6J2ZJ/R.9u5.7t5a5u7v4m0s0q0w0w0",
+      "role": "admin",
+      "createdAt": "2026-11-30T09:00:00.000Z"
+    },
+    {
+      "id": "user_1796031806541_8kwh",
+      "_id": "user_1796031806541",
       "name": "Aadil Sood",
       "rollNumber": "2410991201",
-      "email": "aadil.sood@chitkara.edu.in",
-      "department": "CUIET - Computer Science & Engineering",
-      "phoneNumber": "9876543210",
-      "password": "$2a$10$wT0lQn2XbL5mYI8vVv1A6e6J2ZJ/R.9u5.7t5a5u7v4m0s0q0w0w0",
-      "role": "student",
-      "createdAt": "2026-10-26T09:16:40.831Z"
-    },
-    {
-      "id": "user_rohit_02",
-      "name": "Rohit Sharma",
-      "rollNumber": "2410991202",
-      "email": "rohit.cuiet@chitkara.edu.in",
+      "email": "aadil8501.beaift24@chitkara.edu.in",
       "department": "CUIET - AI & Machine Learning",
-      "phoneNumber": "9812345678",
-      "password": "$2a$10$wT0lQn2XbL5mYI8vVv1A6e6J2ZJ/R.9u5.7t5a5u7v4m0s0q0w0w0",
+      "phoneNumber": "9876543210",
+      "password": "$2a$10$rBtHARwo0Gk41kJ91.H7wu/iHB4QSn2Ukz7mdaGsKfQiMsuMlc4TW",
       "role": "student",
-      "createdAt": "2026-10-26T09:16:40.831Z"
-    },
-    {
-      "id": "user_simran_03",
-      "name": "Simran Kaur",
-      "rollNumber": "2410991203",
-      "email": "simran.k@chitkara.edu.in",
-      "department": "CUIET - Software Engineering",
-      "phoneNumber": "9898989898",
-      "password": "$2a$10$wT0lQn2XbL5mYI8vVv1A6e6J2ZJ/R.9u5.7t5a5u7v4m0s0q0w0w0",
-      "role": "student",
-      "createdAt": "2026-10-26T09:16:40.831Z"
+      "createdAt": "2026-11-30T09:43:26.541Z"
     }
   ],
-  "lostItems": [
-    {
-      "id": "lost_01",
-      "user": "user_aadil_01",
-      "userName": "Aadil Sood",
-      "userEmail": "aadil.sood@chitkara.edu.in",
-      "userPhone": "9876543210",
-      "title": "Apple AirPods Pro (White case with blue silicone cover)",
-      "category": "Electronics & Gadgets",
-      "suspectedLocations": [
-        "Square One Cafeteria / Food Court",
-        "Edison Block (2nd Floor Lab 204)",
-        "Central Library (Curie Block)"
-      ],
-      "primaryLocation": "Square One Cafeteria",
-      "dateLost": "2026-10-26T05:16:40.831Z",
-      "approxTime": "11:30 AM",
-      "color": "White",
-      "brand": "Apple",
-      "description": "Lost my white AirPods Pro. Case has a small cartoon astronaut sticker on the back and a blue carabiner attached.",
-      "uniqueIdentifyingMarks": "Astronaut sticker on back, serial ends with 498",
-      "imageUrl": "",
-      "status": "resolved",
-      "createdAt": "2026-10-26T05:16:40.831Z"
-    },
-    {
-      "id": "lost_02",
-      "user": "user_simran_03",
-      "userName": "Simran Kaur",
-      "userEmail": "simran.k@chitkara.edu.in",
-      "userPhone": "9898989898",
-      "title": "Chitkara Student ID Card & Metro Pass in Red Lanyard",
-      "category": "ID Card & Documents",
-      "suspectedLocations": [
-        "Edison Block (Ground Floor Audi)",
-        "Bus Bay / Parking Area",
-        "Galileo Block"
-      ],
-      "primaryLocation": "Edison Block",
-      "dateLost": "2026-10-25T09:16:40.831Z",
-      "approxTime": "09:15 AM",
-      "color": "Red & White",
-      "brand": "Chitkara University",
-      "description": "Official Chitkara University RFID ID Card with name Simran Kaur (Roll 2410991203) along with hostel mess card.",
-      "uniqueIdentifyingMarks": "Roll number 2410991203 embossed",
-      "imageUrl": "",
-      "status": "open",
-      "createdAt": "2026-10-25T09:16:40.831Z"
-    }
-  ],
-  "foundItems": [
-    {
-      "id": "found_01",
-      "finder": "user_rohit_02",
-      "finderName": "Rohit Sharma",
-      "finderEmail": "rohit.cuiet@chitkara.edu.in",
-      "finderPhone": "9812345678",
-      "title": "White Apple AirPods with Silicone Sleeve",
-      "category": "Electronics & Gadgets",
-      "foundLocation": "Square One Cafeteria / Food Court",
-      "dateFound": "2026-10-26T07:16:40.831Z",
-      "approxTime": "01:00 PM",
-      "color": "White",
-      "brand": "Apple",
-      "description": "Found on table 12 near Subway in Square One. Kept safely with me.",
-      "custodyStatus": "With Finder",
-      "imageUrl": "",
-      "status": "returned",
-      "claimedBy": null,
-      "createdAt": "2026-10-26T07:16:40.831Z"
-    },
-    {
-      "id": "found_02",
-      "finder": "user_rohit_02",
-      "finderName": "Rohit Sharma",
-      "finderEmail": "rohit.cuiet@chitkara.edu.in",
-      "finderPhone": "9812345678",
-      "title": "Chitkara University Student RFID ID Card (Simran Kaur)",
-      "category": "ID Card & Documents",
-      "foundLocation": "Edison Block (Ground Floor Audi)",
-      "dateFound": "2026-10-25T15:16:40.831Z",
-      "approxTime": "02:30 PM",
-      "color": "Red & White",
-      "brand": "Chitkara University",
-      "description": "Found on the first row of Edison Auditorium after backend lecture. Submitted at Edison Block reception desk.",
-      "custodyStatus": "Submitted at Department Reception",
-      "imageUrl": "",
-      "status": "available",
-      "claimedBy": null,
-      "createdAt": "2026-10-25T15:16:40.831Z"
-    },
-    {
-      "id": "found_03",
-      "finder": "user_aadil_01",
-      "finderName": "Aadil Sood",
-      "finderEmail": "aadil.sood@chitkara.edu.in",
-      "finderPhone": "9876543210",
-      "title": "Casio Scientific Calculator FX-991EX",
-      "category": "Electronics & Gadgets",
-      "foundLocation": "Galileo Block (Room 302)",
-      "dateFound": "2026-10-25T23:16:40.831Z",
-      "approxTime": "04:15 PM",
-      "color": "Black",
-      "brand": "Casio",
-      "description": "Found under desk row 3 in Galileo 302. Has name initials \"R.V.\" scratched on the back.",
-      "custodyStatus": "With Finder",
-      "imageUrl": "",
-      "status": "available",
-      "claimedBy": null,
-      "createdAt": "2026-10-25T23:16:40.831Z"
-    }
-  ],
-  "chats": [
-    {
-      "id": "chat_1793006694008",
-      "roomId": "room_found_01_user_aadil_01",
-      "foundItemId": "found_01",
-      "lostItemId": "lost_01",
-      "itemTitle": "White Apple AirPods with Silicone Sleeve",
-      "itemCategory": "Electronics & Gadgets",
-      "finderId": "user_rohit_02",
-      "finderName": "Rohit Sharma",
-      "ownerId": "user_aadil_01",
-      "ownerName": "Aadil Sood",
-      "isReturned": true,
-      "messages": [
-        {
-          "senderId": "system",
-          "senderName": "Chitkara Portal System",
-          "text": "Secure Lost & Found Chat established for \"White Apple AirPods with Silicone Sleeve\". Use this chat to verify ownership details (e.g. identifying marks, serial numbers, wallpapers) and schedule a safe campus handover (e.g., at Edison reception or Square One).",
-          "isVerificationProof": false,
-          "createdAt": "2026-10-26T09:24:54.008Z"
-        },
-        {
-          "senderId": "user_aadil_01",
-          "senderName": "Aadil Sood",
-          "text": "Hi Rohit, I saw you found the AirPods at Square One! The case has a small blue astronaut sticker on the back.",
-          "isVerificationProof": true,
-          "createdAt": "2026-10-26T09:25:09.934Z"
-        }
-      ],
-      "createdAt": "2026-10-26T09:24:54.008Z",
-      "updatedAt": "2026-10-26T09:25:09.934Z"
-    },
-    {
-      "id": "chat_1793008406992",
-      "roomId": "room_found_03_user_aadil_01",
-      "foundItemId": "found_03",
-      "lostItemId": null,
-      "itemTitle": "Casio Scientific Calculator FX-991EX",
-      "itemCategory": "Electronics & Gadgets",
-      "finderId": "user_aadil_01",
-      "finderName": "Aadil Sood",
-      "ownerId": "user_aadil_01",
-      "ownerName": "Aadil Sood",
-      "isReturned": false,
-      "messages": [
-        {
-          "senderId": "system",
-          "senderName": "Chitkara Portal System",
-          "text": "Secure Lost & Found Chat established for \"Casio Scientific Calculator FX-991EX\". Use this chat to verify ownership details (e.g. identifying marks, serial numbers, wallpapers) and schedule a safe campus handover (e.g., at Edison reception or Square One).",
-          "isVerificationProof": false,
-          "createdAt": "2026-10-26T09:53:26.992Z"
-        }
-      ],
-      "createdAt": "2026-10-26T09:53:26.992Z",
-      "updatedAt": "2026-10-26T09:53:26.992Z"
-    }
-  ]
+  "lostItems": [],
+  "foundItems": [],
+  "chats": [],
+  "otps": []
 }

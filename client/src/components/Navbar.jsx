@@ -1,6 +1,6 @@
 import React from 'react';
 import ChitkaraLogo from './ChitkaraLogo';
-import { useAuth, DEMO_STUDENTS } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { 
   Home, 
@@ -8,16 +8,14 @@ import {
   PlusCircle, 
   MessageSquare, 
   LogOut, 
-  User, 
-  Radio, 
   Layers,
-  ChevronDown
+  ShieldCheck,
+  UserCheck
 } from 'lucide-react';
 
 const Navbar = ({ activePage, setActivePage, chatBadgeCount = 0 }) => {
-  const { user, logout, quickDemoLogin } = useAuth();
+  const { user, logout, isAdmin } = useAuth();
   const { isConnected } = useSocket();
-  const [showSwitchMenu, setShowSwitchMenu] = React.useState(false);
 
   return (
     <header className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
@@ -25,12 +23,12 @@ const Navbar = ({ activePage, setActivePage, chatBadgeCount = 0 }) => {
       <div className="bg-[#C4161C] text-white text-xs px-4 py-1.5 flex justify-between items-center font-medium">
         <div className="flex items-center gap-2">
           <span className="inline-block w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
-          <span>Official Campus Portal • CUIET Rajpura (NH-64, Patiala Highway)</span>
+          <span>Official Campus Network • CUIET Rajpura (NH-64, Patiala Highway)</span>
         </div>
         <div className="flex items-center gap-4 text-xs">
           <span>Course: 24CAI0303 - Back End Engineering</span>
           <span className="hidden sm:inline opacity-80">|</span>
-          <span className="hidden sm:inline text-red-100">Team Project</span>
+          <span className="hidden sm:inline text-red-100 font-semibold">Chitkara University</span>
         </div>
       </div>
 
@@ -111,60 +109,46 @@ const Navbar = ({ activePage, setActivePage, chatBadgeCount = 0 }) => {
                 </span>
               )}
             </button>
+
+            {/* Admin Desk Link - only visible to Admin */}
+            {isAdmin && (
+              <button
+                onClick={() => setActivePage('admin')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm ${
+                  activePage === 'admin'
+                    ? 'bg-slate-900 text-white ring-2 ring-slate-700'
+                    : 'bg-red-50 text-[#C4161C] hover:bg-[#C4161C] hover:text-white border border-red-200'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Admin Desk</span>
+              </button>
+            )}
           </nav>
 
-          {/* User Profile & Demo Switcher */}
+          {/* User Profile Card & Sign Out */}
           <div className="flex items-center gap-3">
-            {/* Quick Demo Switcher Pill */}
-            <div className="relative">
-              <button
-                onClick={() => setShowSwitchMenu(!showSwitchMenu)}
-                className="hidden sm:flex items-center gap-1.5 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-full border border-slate-200 font-medium transition-colors"
-                title="Switch between test students for viva & demo"
-              >
-                <Radio className="w-3.5 h-3.5 text-[#C4161C]" />
-                <span>Switch Student</span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
-              </button>
-
-              {showSwitchMenu && (
-                <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-xl border border-slate-200 py-1.5 z-50 text-xs">
-                  <div className="px-3 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                    Quick Switch Team Profile
-                  </div>
-                  {DEMO_STUDENTS.map((st, idx) => (
-                    <button
-                      key={st.rollNumber}
-                      onClick={async () => {
-                        setShowSwitchMenu(false);
-                        await quickDemoLogin(idx);
-                      }}
-                      className={`w-full text-left px-3 py-2 hover:bg-red-50 transition-colors flex flex-col ${
-                        user?.rollNumber === st.rollNumber ? 'bg-red-50/70 font-bold text-[#C4161C]' : 'text-slate-700'
-                      }`}
-                    >
-                      <span className="font-semibold">{st.name}</span>
-                      <span className="text-[10px] text-slate-500">{st.rollNumber} • {st.department.split('-')[1]?.trim() || st.department}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Current User Card */}
             {user && (
               <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-full py-1 px-3">
-                <div className="w-7 h-7 rounded-full bg-[#C4161C] text-white text-xs font-bold flex items-center justify-center uppercase">
-                  {user.name.charAt(0)}
+                <div className={`w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center uppercase ${
+                  user.role === 'admin' ? 'bg-slate-900' : 'bg-[#C4161C]'
+                }`}>
+                  {user.role === 'admin' ? '👑' : (user.name ? user.name.charAt(0) : 'S')}
                 </div>
                 <div className="hidden lg:flex flex-col text-left">
-                  <span className="text-xs font-bold text-slate-800 leading-tight">{user.name}</span>
-                  <span className="text-[10px] text-slate-500 leading-none">{user.rollNumber}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-slate-800 leading-tight truncate max-w-[120px]">{user.name}</span>
+                    {user.role === 'admin' && (
+                      <span className="text-[9px] font-black uppercase bg-[#C4161C] text-white px-1.5 py-0.2 rounded">
+                        ADMIN
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[10px] text-slate-500 leading-none">{user.rollNumber || user.email}</span>
                 </div>
               </div>
             )}
 
-            {/* Logout button */}
             <button
               onClick={logout}
               title="Sign Out"
@@ -205,13 +189,15 @@ const Navbar = ({ activePage, setActivePage, chatBadgeCount = 0 }) => {
             <Layers className="w-4 h-4" />
             <span>Browse</span>
           </button>
-          <button
-            onClick={() => setActivePage('chats')}
-            className={`flex flex-col items-center py-1 ${activePage === 'chats' ? 'text-[#C4161C] font-bold' : 'text-slate-600'}`}
-          >
-            <MessageSquare className="w-4 h-4" />
-            <span>Chats</span>
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => setActivePage('admin')}
+              className={`flex flex-col items-center py-1 ${activePage === 'admin' ? 'text-slate-900 font-bold' : 'text-slate-600'}`}
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>Admin</span>
+            </button>
+          )}
         </div>
       </div>
     </header>
