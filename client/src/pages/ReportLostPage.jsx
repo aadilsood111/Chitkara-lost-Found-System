@@ -31,8 +31,6 @@ const ReportLostPage = ({ setActivePage, setSelectedLostItemForMatch }) => {
   const [uniqueIdentifyingMarks, setUniqueIdentifyingMarks] = useState('');
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
-  const [aiAnalyzing, setAiAnalyzing] = useState(false);
-  const [aiNotice, setAiNotice] = useState('');
 
   // The 3 Suspected Locations required by user
   const [location1, setLocation1] = useState(CHITKARA_LOCATIONS[0].name);
@@ -44,41 +42,6 @@ const ReportLostPage = ({ setActivePage, setSelectedLostItemForMatch }) => {
     if (file) {
       setImageFile(file);
       setImagePreview(URL.createObjectURL(file));
-      setAiNotice('');
-    }
-  };
-
-  // AI Vision Auto-Detect & Describe (Not a chatbot - pure computer vision analysis!)
-  const handleAiAutoFill = async () => {
-    if (!imageFile) return;
-    setAiAnalyzing(true);
-    setAiNotice('');
-    setError('');
-
-    try {
-      const formData = new FormData();
-      formData.append('image', imageFile);
-
-      const res = await api.post('/ai/analyze-image', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
-
-      if (res.data.success && res.data.analysis) {
-        const { title: aiTitle, category: aiCat, color: aiCol, brand: aiBrand, description: aiDesc, uniqueMarks: aiMarks } = res.data.analysis;
-        if (aiTitle) setTitle(aiTitle);
-        if (aiCat) setCategory(aiCat);
-        if (aiCol) setColor(aiCol);
-        if (aiBrand) setBrand(aiBrand);
-        if (aiDesc) setDescription(aiDesc);
-        if (aiMarks && aiMarks !== 'None visible') setUniqueIdentifyingMarks(aiMarks);
-
-        setAiNotice(`✨ AI Vision Extracted: ${aiCat} • ${aiCol}${aiBrand ? ' • ' + aiBrand : ''} (${res.data.aiProvider || 'Gemini Vision'})`);
-      }
-    } catch (err) {
-      console.error('AI Auto-Fill error:', err);
-      setError('AI Vision analysis was unable to parse this image.');
-    } finally {
-      setAiAnalyzing(false);
     }
   };
 
@@ -381,29 +344,15 @@ const ReportLostPage = ({ setActivePage, setSelectedLostItemForMatch }) => {
             </span>
           </div>
 
-          {/* Photo upload & AI Auto-Fill */}
+          {/* Photo upload (Multer) */}
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-bold text-slate-700">
-                Upload Photo & AI Vision Inspector
-              </label>
-              {imageFile && (
-                <button
-                  type="button"
-                  onClick={handleAiAutoFill}
-                  disabled={aiAnalyzing}
-                  className="bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all shadow-sm"
-                >
-                  <Sparkles className={`w-3.5 h-3.5 text-purple-600 ${aiAnalyzing ? 'animate-spin' : ''}`} />
-                  <span>{aiAnalyzing ? 'Analyzing Image...' : '✨ AI Auto-Detect Details'}</span>
-                </button>
-              )}
-            </div>
-
-            <div className="mt-1 flex flex-wrap items-center gap-4">
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Upload Photo (Optional)
+            </label>
+            <div className="mt-1 flex items-center gap-4">
               <label className="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold px-4 py-2.5 rounded-lg text-xs flex items-center gap-2 transition-colors">
                 <Upload className="w-4 h-4" />
-                <span>{imageFile ? 'Change Photo' : 'Select Image'}</span>
+                <span>Select Image</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -413,33 +362,16 @@ const ReportLostPage = ({ setActivePage, setSelectedLostItemForMatch }) => {
               </label>
 
               {imagePreview && (
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                   <img
                     src={imagePreview}
                     alt="Preview"
                     className="w-12 h-12 rounded-lg object-cover border border-slate-300 shadow-sm"
                   />
-                  {!aiNotice && (
-                    <button
-                      type="button"
-                      onClick={handleAiAutoFill}
-                      disabled={aiAnalyzing}
-                      className="text-xs font-bold text-purple-700 hover:underline flex items-center gap-1"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Click to Auto-Fill form with AI Vision</span>
-                    </button>
-                  )}
+                  <span className="text-xs text-slate-500">Image attached</span>
                 </div>
               )}
             </div>
-
-            {aiNotice && (
-              <div className="mt-3 p-2.5 bg-purple-50 border border-purple-200 rounded-xl text-xs font-bold text-purple-900 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-purple-600 flex-shrink-0" />
-                <span>{aiNotice}</span>
-              </div>
-            )}
           </div>
         </div>
 

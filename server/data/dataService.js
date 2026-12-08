@@ -1,37 +1,20 @@
 const fs = require('fs');
 const path = require('path');
-const bcrypt = require('bcryptjs');
 const { getStatus } = require('../config/db');
 const User = require('../models/User');
 const LostItem = require('../models/LostItem');
 const FoundItem = require('../models/FoundItem');
 const Chat = require('../models/Chat');
-const OTP = require('../models/OTP');
 
 const DATA_FILE = path.join(__dirname, 'store.json');
 
-// Initialize with ZERO fake data and only the verified Administrator account
+// Initialize empty store if local fallback file doesn't exist
 const getInitialData = () => {
-  const adminPasswordHash = bcrypt.hashSync('1234567890', 10);
   return {
-    users: [
-      {
-        id: 'admin_01',
-        _id: 'admin_01',
-        name: 'Chitkara System Administrator',
-        rollNumber: 'ADMIN001',
-        email: 'admin@chitkara.edu.in',
-        department: 'University Administration & Security (Rajpura)',
-        phoneNumber: '01762507084',
-        password: adminPasswordHash,
-        role: 'admin',
-        createdAt: new Date().toISOString()
-      }
-    ],
+    users: [],
     lostItems: [],
     foundItems: [],
-    chats: [],
-    otps: []
+    chats: []
   };
 };
 
@@ -43,31 +26,9 @@ const readLocalData = () => {
       return initial;
     }
     const raw = fs.readFileSync(DATA_FILE, 'utf-8');
-    const parsed = JSON.parse(raw);
-    
-    // Ensure admin exists in users list
-    if (!parsed.users || !parsed.users.some(u => u.email === 'admin@chitkara.edu.in')) {
-      const adminPasswordHash = bcrypt.hashSync('1234567890', 10);
-      parsed.users = parsed.users || [];
-      parsed.users.unshift({
-        id: 'admin_01',
-        _id: 'admin_01',
-        name: 'Chitkara System Administrator',
-        rollNumber: 'ADMIN001',
-        email: 'admin@chitkara.edu.in',
-        department: 'University Administration & Security (Rajpura)',
-        phoneNumber: '01762507084',
-        password: adminPasswordHash,
-        role: 'admin',
-        createdAt: new Date().toISOString()
-      });
-      writeLocalData(parsed);
-    }
-
-    if (!parsed.otps) parsed.otps = [];
-    return parsed;
+    return JSON.parse(raw);
   } catch (err) {
-    console.error('Error reading local data file, initializing fresh clean store:', err);
+    console.error('Error reading local data file, initializing fresh store:', err);
     const initial = getInitialData();
     fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2));
     return initial;
@@ -94,7 +55,7 @@ const findUserByEmailOrRoll = async (identifier) => {
   } else {
     const data = readLocalData();
     return data.users.find(
-      u => (u.email && u.email.toLowerCase() === norm) || (u.rollNumber && u.rollNumber.toUpperCase() === normUpper)
+      u => u.email.toLowerCase() === norm || u.rollNumber.toUpperCase() === normUpper
     ) || null;
   }
 };
@@ -130,104 +91,6 @@ const createUser = async (userData) => {
     data.users.push(newUser);
     writeLocalData(data);
     return newUser;
-  }
-};
-
-const getAllUsers = async () => {
-  if (getStatus()) {
-    return await User.find().select('-password').sort({ createdAt: -1 });
-  } else {
-    const data = readLocalData();
-    return data.users.map(({ password, ...u }) => u);
-  }
-};
-
-const deleteUser = async (userId) => {
-  if (getStatus()) {
-    return await User.findByIdAndDelete(userId);
-  } else {
-    const data = readLocalData();
-    const index = data.users.findIndex(u => u.id === userId || u._id === userId);
-    if (index !== -1) {
-      const removed = data.users.splice(index, 1)[0];
-      writeLocalData(data);
-      return removed;
-    }
-    return null;
-  }
-};
-
-// ==================== OTP OPERATIONS ====================
-const saveOtp = async ({ email, otp, purpose = 'login' }) => {
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes from now
-
-  if (getStatus()) {
-    // Upsert OTP record
-    await OTP.deleteMany({ email: email.toLowerCase() });
-    const newOtp = new OTP({
-      email: email.toLowerCase(),
-      otp,
-      purpose,
-      expiresAt
-    });
-    return await newOtp.save();
-  } else {
-    const data = readLocalData();
-    if (!data.otps) data.otps = [];
-    // Remove existing OTPs for this email
-    data.otps = data.otps.filter(o => o.email.toLowerCase() !== email.toLowerCase());
-    const otpRecord = {
-      email: email.toLowerCase(),
-      otp,
-      purpose,
-      expiresAt: expiresAt.toISOString(),
-      createdAt: new Date().toISOString()
-    };
-    data.otps.push(otpRecord);
-    writeLocalData(data);
-    return otpRecord;
-  }
-};
-
-const verifyOtp = async ({ email, otp, purpose }) => {
-  const normEmail = email.trim().toLowerCase();
-  const now = new Date();
-
-  if (getStatus()) {
-    const query = { email: normEmail, otp: otp.trim() };
-    if (purpose) query.purpose = purpose;
-    const record = await OTP.findOne(query);
-    if (!record) return { valid: false, message: 'Invalid OTP code entered.' };
-    if (record.expiresAt < now) {
-      await OTP.deleteOne({ _id: record._id });
-      return { valid: false, message: 'OTP has expired. Please request a new code.' };
-    }
-    // Delete OTP once consumed
-    await OTP.deleteOne({ _id: record._id });
-    return { valid: true };
-  } else {
-    const data = readLocalData();
-    if (!data.otps) return { valid: false, message: 'Invalid OTP entered.' };
-
-    const index = data.otps.findIndex(
-      o => o.email === normEmail && o.otp === otp.trim() && (!purpose || o.purpose === purpose)
-    );
-
-    if (index === -1) {
-      return { valid: false, message: 'Invalid OTP code entered.' };
-    }
-
-    const record = data.otps[index];
-    if (new Date(record.expiresAt) < now) {
-      data.otps.splice(index, 1);
-      writeLocalData(data);
-      return { valid: false, message: 'OTP has expired. Please request a new code.' };
-    }
-
-    // Delete once consumed
-    data.otps.splice(index, 1);
-    writeLocalData(data);
-    return { valid: true };
   }
 };
 
@@ -276,35 +139,6 @@ const getLostItemById = async (id) => {
   }
 };
 
-const deleteLostItem = async (id) => {
-  if (getStatus()) {
-    return await LostItem.findByIdAndDelete(id);
-  } else {
-    const data = readLocalData();
-    const index = data.lostItems.findIndex(i => i.id === id || i._id === id);
-    if (index !== -1) {
-      const removed = data.lostItems.splice(index, 1)[0];
-      writeLocalData(data);
-      return removed;
-    }
-    return null;
-  }
-};
-
-const updateLostItemStatus = async (id, status) => {
-  if (getStatus()) {
-    return await LostItem.findByIdAndUpdate(id, { status }, { new: true });
-  } else {
-    const data = readLocalData();
-    const item = data.lostItems.find(i => i.id === id || i._id === id);
-    if (item) {
-      item.status = status;
-      writeLocalData(data);
-    }
-    return item;
-  }
-};
-
 // ==================== FOUND ITEMS ====================
 const createFoundItem = async (itemData) => {
   if (getStatus()) {
@@ -350,36 +184,15 @@ const getFoundItemById = async (id) => {
   }
 };
 
-const deleteFoundItem = async (id) => {
-  if (getStatus()) {
-    return await FoundItem.findByIdAndDelete(id);
-  } else {
-    const data = readLocalData();
-    const index = data.foundItems.findIndex(i => i.id === id || i._id === id);
-    if (index !== -1) {
-      const removed = data.foundItems.splice(index, 1)[0];
-      writeLocalData(data);
-      return removed;
-    }
-    return null;
-  }
-};
-
-const updateFoundItemStatus = async (id, status) => {
-  if (getStatus()) {
-    return await FoundItem.findByIdAndUpdate(id, { status }, { new: true });
-  } else {
-    const data = readLocalData();
-    const item = data.foundItems.find(i => i.id === id || i._id === id);
-    if (item) {
-      item.status = status;
-      writeLocalData(data);
-    }
-    return item;
-  }
-};
-
 // ==================== SMART MATCHMAKING ALGORITHM ====================
+/**
+ * Matches a lost item against available found items.
+ * Criteria:
+ * 1. Category exact match (Base 50%)
+ * 2. Suspected Locations (3 places user entered) vs Found Location (+30% match if any matches)
+ * 3. Color matching (+10%)
+ * 4. Text keyword similarity (+10%)
+ */
 const findMatchesForLostItem = async (lostItem) => {
   const foundItems = await getAllFoundItems({ status: 'available' });
   const matches = [];
@@ -391,6 +204,7 @@ const findMatchesForLostItem = async (lostItem) => {
 
   for (const found of foundItems) {
     const foundCategory = (found.category || '').toLowerCase().trim();
+    // Only items of the same category are matched as per university workflow requirement
     if (foundCategory !== lostCategory) {
       continue;
     }
@@ -398,6 +212,7 @@ const findMatchesForLostItem = async (lostItem) => {
     let score = 50; // Base score for exact category match
     const matchReasons = ['Same Category: ' + found.category];
 
+    // Check location match against the 3 suspected places
     const foundLoc = (found.foundLocation || '').toLowerCase().trim();
     let matchedLocation = null;
 
@@ -406,6 +221,7 @@ const findMatchesForLostItem = async (lostItem) => {
         matchedLocation = place;
         break;
       }
+      // Check partial words (e.g. "Edison", "Square One", "Library", "Cafeteria")
       const placeTokens = place.split(/[\s,/]+/).filter(t => t.length > 3);
       if (placeTokens.some(t => foundLoc.includes(t))) {
         matchedLocation = place;
@@ -418,12 +234,14 @@ const findMatchesForLostItem = async (lostItem) => {
       matchReasons.push('Location Matched: Found at ' + found.foundLocation);
     }
 
+    // Check Color match
     const foundColor = (found.color || '').toLowerCase().trim();
     if (lostColor && foundColor && (foundColor.includes(lostColor) || lostColor.includes(foundColor))) {
       score += 10;
       matchReasons.push('Color Matched: ' + found.color);
     }
 
+    // Check Keyword / Brand match
     const foundText = (found.title + ' ' + (found.brand || '') + ' ' + (found.description || '')).toLowerCase();
     const matchedWords = lostKeywords.filter(w => foundText.includes(w));
     if (matchedWords.length > 0) {
@@ -440,6 +258,7 @@ const findMatchesForLostItem = async (lostItem) => {
     });
   }
 
+  // Sort by highest match score first
   matches.sort((a, b) => b.matchScore - a.matchScore);
   return matches;
 };
@@ -585,27 +404,160 @@ const getUserChats = async (userId) => {
   }
 };
 
-const getAdminMetrics = async () => {
-  const users = await getAllUsers();
-  const lost = await getAllLostItems();
-  const found = await getAllFoundItems();
+// ==================== ADMIN OPERATIONS ====================
+const getAllUsers = async () => {
+  if (getStatus()) {
+    return await User.find().select('-password').sort({ createdAt: -1 });
+  } else {
+    const data = readLocalData();
+    return data.users
+      .map(({ password, ...safe }) => safe)
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  }
+};
 
-  const studentCount = users.filter(u => u.role !== 'admin').length;
-  const activeLost = lost.filter(i => i.status === 'open').length;
-  const resolvedLost = lost.filter(i => i.status === 'resolved').length;
-  const activeFound = found.filter(i => i.status === 'available').length;
-  const resolvedFound = found.filter(i => i.status === 'returned').length;
+const updateUserRole = async (id, role) => {
+  if (getStatus()) {
+    return await User.findByIdAndUpdate(id, { role }, { new: true }).select('-password');
+  } else {
+    const data = readLocalData();
+    const user = data.users.find(u => u.id === id || u._id === id);
+    if (!user) return null;
+    user.role = role;
+    writeLocalData(data);
+    const { password, ...safe } = user;
+    return safe;
+  }
+};
+
+const deleteUser = async (id) => {
+  if (getStatus()) {
+    return await User.findByIdAndDelete(id);
+  } else {
+    const data = readLocalData();
+    const idx = data.users.findIndex(u => u.id === id || u._id === id);
+    if (idx === -1) return null;
+    const [removed] = data.users.splice(idx, 1);
+    writeLocalData(data);
+    return removed;
+  }
+};
+
+const updateLostItemStatus = async (id, status) => {
+  if (getStatus()) {
+    return await LostItem.findByIdAndUpdate(id, { status }, { new: true });
+  } else {
+    const data = readLocalData();
+    const item = data.lostItems.find(i => i.id === id || i._id === id);
+    if (!item) return null;
+    item.status = status;
+    writeLocalData(data);
+    return item;
+  }
+};
+
+const deleteLostItem = async (id) => {
+  if (getStatus()) {
+    return await LostItem.findByIdAndDelete(id);
+  } else {
+    const data = readLocalData();
+    const idx = data.lostItems.findIndex(i => i.id === id || i._id === id);
+    if (idx === -1) return null;
+    const [removed] = data.lostItems.splice(idx, 1);
+    writeLocalData(data);
+    return removed;
+  }
+};
+
+const updateFoundItemAdmin = async (id, updates) => {
+  const allowed = {};
+  if (updates.status) allowed.status = updates.status;
+  if (updates.custodyStatus) allowed.custodyStatus = updates.custodyStatus;
+
+  if (getStatus()) {
+    return await FoundItem.findByIdAndUpdate(id, allowed, { new: true });
+  } else {
+    const data = readLocalData();
+    const item = data.foundItems.find(i => i.id === id || i._id === id);
+    if (!item) return null;
+    Object.assign(item, allowed);
+    writeLocalData(data);
+    return item;
+  }
+};
+
+const deleteFoundItem = async (id) => {
+  if (getStatus()) {
+    return await FoundItem.findByIdAndDelete(id);
+  } else {
+    const data = readLocalData();
+    const idx = data.foundItems.findIndex(i => i.id === id || i._id === id);
+    if (idx === -1) return null;
+    const [removed] = data.foundItems.splice(idx, 1);
+    writeLocalData(data);
+    return removed;
+  }
+};
+
+const getAdminStats = async () => {
+  const [lostItems, foundItems, users] = await Promise.all([
+    getAllLostItems(),
+    getAllFoundItems(),
+    getAllUsers()
+  ]);
+
+  const openLost = lostItems.filter(i => i.status === 'open').length;
+  const resolvedLost = lostItems.filter(i => i.status === 'resolved' || i.status === 'closed').length;
+  const availableFound = foundItems.filter(i => i.status === 'available').length;
+  const returnedFound = foundItems.filter(i => i.status === 'returned').length;
+
+  const categoryCounts = {};
+  [...lostItems, ...foundItems].forEach(item => {
+    const cat = item.category || 'Other Belongings';
+    categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
+  });
+
+  const custodyCounts = {};
+  foundItems.forEach(item => {
+    const custody = item.custodyStatus || 'With Finder';
+    custodyCounts[custody] = (custodyCounts[custody] || 0) + 1;
+  });
+
+  const recentActivity = [
+    ...lostItems.slice(0, 5).map(i => ({
+      id: i._id || i.id,
+      type: 'lost',
+      title: i.title,
+      person: i.userName || 'Student',
+      status: i.status,
+      createdAt: i.createdAt
+    })),
+    ...foundItems.slice(0, 5).map(i => ({
+      id: i._id || i.id,
+      type: 'found',
+      title: i.title,
+      person: i.finderName || 'Finder',
+      status: i.status,
+      createdAt: i.createdAt
+    }))
+  ]
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .slice(0, 8);
 
   return {
-    totalUsers: studentCount,
-    totalLostReports: lost.length,
-    activeLostReports: activeLost,
-    resolvedLostReports: resolvedLost,
-    totalFoundReports: found.length,
-    activeFoundReports: activeFound,
-    resolvedFoundReports: resolvedFound,
-    totalReunited: resolvedLost + resolvedFound,
-    recoveryRate: lost.length > 0 ? Math.round((resolvedLost / lost.length) * 100) : 0
+    totals: {
+      totalLost: lostItems.length,
+      openLost,
+      resolvedLost,
+      totalFound: foundItems.length,
+      availableFound,
+      returnedFound,
+      totalUsers: users.length,
+      totalAdmins: users.filter(u => u.role === 'admin').length
+    },
+    categoryCounts,
+    custodyCounts,
+    recentActivity
   };
 };
 
@@ -613,25 +565,24 @@ module.exports = {
   findUserByEmailOrRoll,
   findUserById,
   createUser,
-  getAllUsers,
-  deleteUser,
-  saveOtp,
-  verifyOtp,
   createLostItem,
   getAllLostItems,
   getLostItemById,
-  deleteLostItem,
-  updateLostItemStatus,
   createFoundItem,
   getAllFoundItems,
   getFoundItemById,
-  deleteFoundItem,
-  updateFoundItemStatus,
   findMatchesForLostItem,
   getOrCreateChatRoom,
   getChatByRoomId,
   addMessageToChat,
   markItemHandedOver,
   getUserChats,
-  getAdminMetrics
+  getAllUsers,
+  updateUserRole,
+  deleteUser,
+  updateLostItemStatus,
+  deleteLostItem,
+  updateFoundItemAdmin,
+  deleteFoundItem,
+  getAdminStats
 };

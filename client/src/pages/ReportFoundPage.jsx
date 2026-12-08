@@ -31,47 +31,12 @@ const ReportFoundPage = ({ setActivePage }) => {
   const [description, setDescription] = useState('');
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
-  const [aiAnalyzing, setAiAnalyzing] = useState(false);
-  const [aiNotice, setAiNotice] = useState('');
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
       setImageFile(file);
       setImagePreview(URL.createObjectURL(file));
-      setAiNotice('');
-    }
-  };
-
-  const handleAiAutoFill = async () => {
-    if (!imageFile) return;
-    setAiAnalyzing(true);
-    setAiNotice('');
-    setError('');
-
-    try {
-      const formData = new FormData();
-      formData.append('image', imageFile);
-
-      const res = await api.post('/ai/analyze-image', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
-
-      if (res.data.success && res.data.analysis) {
-        const { title: aiTitle, category: aiCat, color: aiCol, brand: aiBrand, description: aiDesc } = res.data.analysis;
-        if (aiTitle) setTitle(aiTitle);
-        if (aiCat) setCategory(aiCat);
-        if (aiCol) setColor(aiCol);
-        if (aiBrand) setBrand(aiBrand);
-        if (aiDesc) setDescription(aiDesc);
-
-        setAiNotice(`✨ AI Vision Extracted: ${aiCat} • ${aiCol}${aiBrand ? ' • ' + aiBrand : ''}`);
-      }
-    } catch (err) {
-      console.error('AI Auto-Fill error:', err);
-      setError('AI Vision analysis was unable to parse this image.');
-    } finally {
-      setAiAnalyzing(false);
     }
   };
 
@@ -315,29 +280,15 @@ const ReportFoundPage = ({ setActivePage }) => {
             />
           </div>
 
-          {/* Photo upload & AI Vision */}
+          {/* Photo upload */}
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-bold text-slate-700">
-                Upload Item Photo & AI Vision Inspector
-              </label>
-              {imageFile && (
-                <button
-                  type="button"
-                  onClick={handleAiAutoFill}
-                  disabled={aiAnalyzing}
-                  className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all shadow-sm"
-                >
-                  <Sparkles className={`w-3.5 h-3.5 text-emerald-700 ${aiAnalyzing ? 'animate-spin' : ''}`} />
-                  <span>{aiAnalyzing ? 'Analyzing Image...' : '✨ AI Auto-Detect Details'}</span>
-                </button>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-4">
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Upload Item Photo
+            </label>
+            <div className="flex items-center gap-4">
               <label className="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold px-4 py-2.5 rounded-lg text-xs flex items-center gap-2 transition-colors">
                 <Upload className="w-4 h-4" />
-                <span>{imageFile ? 'Change Photo' : 'Choose Photo'}</span>
+                <span>Choose Photo</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -347,33 +298,16 @@ const ReportFoundPage = ({ setActivePage }) => {
               </label>
 
               {imagePreview && (
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                   <img
                     src={imagePreview}
                     alt="Preview"
                     className="w-12 h-12 rounded-lg object-cover border border-slate-300 shadow-sm"
                   />
-                  {!aiNotice && (
-                    <button
-                      type="button"
-                      onClick={handleAiAutoFill}
-                      disabled={aiAnalyzing}
-                      className="text-xs font-bold text-emerald-800 hover:underline flex items-center gap-1"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Click to Auto-Fill form with AI Vision</span>
-                    </button>
-                  )}
+                  <span className="text-xs text-slate-500">Image attached</span>
                 </div>
               )}
             </div>
-
-            {aiNotice && (
-              <div className="mt-3 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-bold text-emerald-900 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-emerald-700 flex-shrink-0" />
-                <span>{aiNotice}</span>
-              </div>
-            )}
           </div>
         </div>
 

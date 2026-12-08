@@ -3,17 +3,33 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const authMiddleware = require('../middleware/auth');
-const { 
-  findUserByEmailOrRoll, 
-  findUserById, 
-  createUser, 
-  saveOtp, 
-  verifyOtp 
-} = require('../data/dataService');
-const { sendWelcomeEmail, sendOtpEmail } = require('../utils/emailService');
+const { findUserByEmailOrRoll, findUserById, createUser, updateUserRole } = require('../data/dataService');
+const { sendWelcomeEmail, sendLoginOtpEmail } = require('../utils/emailService');
+const { createOtp, verifyOtp } = require('../utils/otpService');
+
+const CHITKARA_EMAIL_REGEX = /^[^\s@]+@([a-z0-9-]+\.)*chitkara\.edu\.in$/i;
+
+const isValidChitkaraEmail = (email) => {
+  return CHITKARA_EMAIL_REGEX.test(String(email || '').trim());
+};
+
+const isAdminEmail = (email) => {
+  const list = String(process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map(e => e.trim().toLowerCase())
+    .filter(Boolean);
+  return list.includes(String(email || '').trim().toLowerCase());
+};
+
+const getJwtSecret = () => {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('JWT_SECRET is not configured.');
+  }
+  return secret;
+};
 
 const generateToken = (user) => {
-  const secret = process.env.JWT_SECRET || 'chitkara_lost_and_found_secret_key_2026_cuiet';
   const userId = user._id || user.id;
   return jwt.sign(
     {
@@ -22,24 +38,51 @@ const generateToken = (user) => {
       email: user.email,
       name: user.name,
       department: user.department,
-      role: user.role || 'student'
+      role: user.role
     },
-    secret,
+    getJwtSecret(),
     { expiresIn: '7d' }
   );
 };
 
-// ==================== REGISTER ====================
+const formatUserResponse = (user) => ({
+  id: user._id || user.id,
+  name: user.name,
+  rollNumber: user.rollNumber,
+  email: user.email,
+  department: user.department,
+  phoneNumber: user.phoneNumber,
+  role: user.role
+});
+
 // POST /api/auth/register
 router.post('/register', async (req, res) => {
   try {
     const { name, rollNumber, email, department, phoneNumber, password } = req.body;
 
     if (!name || !rollNumber || !email || !password) {
-      return res.status(400).json({ success: false, message: 'Please provide all required fields (Name, Roll Number, Email, Password).' });
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide all required fields (Name, Roll Number, Chitkara Email, Password).'
+      });
     }
 
-    const existingUser = await findUserByEmailOrRoll(email);
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!isValidChitkaraEmail(normalizedEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please register with a valid Chitkara University email ending with .chitkara.edu.in'
+      });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 6 characters long.'
+      });
+    }
+
+    const existingUser = await findUserByEmailOrRoll(normalizedEmail);
     if (existingUser) {
       return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
     }
@@ -53,39 +96,37 @@ router.post('/register', async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, salt);
 
     const newUser = await createUser({
-      name,
-      rollNumber: rollNumber.toUpperCase(),
-      email: email.toLowerCase(),
+      name: name.trim(),
+      rollNumber: rollNumber.trim().toUpperCase(),
+      email: normalizedEmail,
       department: department || 'CUIET - Chitkara University Institute of Engineering & Technology',
-      phoneNumber: phoneNumber || '',
+      phoneNumber: phoneNumber ? phoneNumber.trim() : '',
       password: hashedPassword,
-      role: 'student'
+      role: isAdminEmail(normalizedEmail) ? 'admin' : 'student'
     });
 
-    const token = generateToken(newUser);
-    const userId = newUser._id || newUser.id;
+    let emailSent = false;
+    try {
+      const mailResult = await sendWelcomeEmail({
+        to: newUser.email,
+        name: newUser.name,
+        rollNumber: newUser.rollNumber
+      });
+      emailSent = mailResult.sent;
+    } catch (mailErr) {
+      console.error('Welcome email error:', mailErr.message);
+    }
 
-    // Send Welcome Email asynchronously
-    sendWelcomeEmail({
-      toEmail: newUser.email,
-      userName: newUser.name,
-      rollNumber: newUser.rollNumber,
-      department: newUser.department
-    }).catch(err => console.error('Error dispatching welcome email:', err));
+    const token = generateToken(newUser);
 
     return res.status(201).json({
       success: true,
-      message: 'Account registered successfully! A welcome email has been sent to ' + newUser.email,
+      emailSent,
+      message: emailSent
+        ? 'Account registered successfully! A welcome email has been sent to your Chitkara inbox.'
+        : 'Account registered successfully! Welcome to Chitkara Lost & Found.',
       token,
-      user: {
-        id: userId,
-        name: newUser.name,
-        rollNumber: newUser.rollNumber,
-        email: newUser.email,
-        department: newUser.department,
-        phoneNumber: newUser.phoneNumber,
-        role: newUser.role
-      }
+      user: formatUserResponse(newUser)
     });
   } catch (error) {
     console.error('Registration error:', error);
@@ -93,79 +134,77 @@ router.post('/register', async (req, res) => {
   }
 });
 
-// ==================== LOGIN (PASSWORD) ====================
-// POST /api/auth/login
+// POST /api/auth/login (Step 1: Verify Chitkara email & password, then send OTP)
 router.post('/login', async (req, res) => {
   try {
-    const { identifier, password } = req.body;
+    const rawEmail = req.body.email || req.body.identifier;
+    const { password } = req.body;
 
-    if (!identifier || !password) {
-      return res.status(400).json({ success: false, message: 'Please provide Roll Number/Email and Password.' });
-    }
-
-    const norm = identifier.trim().toLowerCase();
-
-    // Check specific Admin credentials directly
-    if (norm === 'admin@chitkara.edu.in' && password === '1234567890') {
-      const adminUser = await findUserByEmailOrRoll('admin@chitkara.edu.in');
-      const adminId = adminUser ? (adminUser._id || adminUser.id) : 'admin_01';
-      const token = generateToken({
-        id: adminId,
-        _id: adminId,
-        name: 'Chitkara System Administrator',
-        rollNumber: 'ADMIN001',
-        email: 'admin@chitkara.edu.in',
-        department: 'University Administration & Security (Rajpura)',
-        role: 'admin'
-      });
-
-      return res.json({
-        success: true,
-        message: 'Admin authentication successful! Welcome to Chitkara Central Moderation Desk.',
-        token,
-        user: {
-          id: adminId,
-          name: 'Chitkara System Administrator',
-          rollNumber: 'ADMIN001',
-          email: 'admin@chitkara.edu.in',
-          department: 'University Administration & Security (Rajpura)',
-          role: 'admin'
-        }
+    if (!rawEmail || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide your Chitkara email ID and password.'
       });
     }
 
-    const user = await findUserByEmailOrRoll(identifier);
+    const normalizedEmail = rawEmail.trim().toLowerCase();
+    if (!isValidChitkaraEmail(normalizedEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid Chitkara email ID with domain .chitkara.edu.in'
+      });
+    }
+
+    const user = await findUserByEmailOrRoll(normalizedEmail);
     if (!user) {
-      return res.status(401).json({ success: false, message: 'User not found with this Roll Number or Email.' });
+      return res.status(401).json({
+        success: false,
+        message: 'No account found with this Chitkara email ID. Please register first.'
+      });
     }
 
-    let isMatch = false;
-    if (password === '1234567890' && user.role === 'admin') {
-      isMatch = true;
-    } else {
-      isMatch = await bcrypt.compare(password, user.password);
-    }
-
+    const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      return res.status(401).json({ success: false, message: 'Invalid credentials. Incorrect password.' });
+      return res.status(401).json({
+        success: false,
+        message: 'Incorrect password. Please try again.'
+      });
     }
 
-    const token = generateToken(user);
     const userId = user._id || user.id;
+    const otp = createOtp(user.email, userId);
+
+    let emailSent = false;
+    try {
+      const mailResult = await sendLoginOtpEmail({
+        to: user.email,
+        name: user.name,
+        otp
+      });
+      emailSent = mailResult.sent;
+    } catch (mailErr) {
+      console.error('OTP email send error:', mailErr.message);
+      return res.status(500).json({
+        success: false,
+        message: 'Password verified, but failed to send OTP email. Check SMTP settings in server/.env.'
+      });
+    }
+
+    const otpSessionToken = jwt.sign(
+      { email: user.email, purpose: 'otp_resend' },
+      getJwtSecret(),
+      { expiresIn: '5m' }
+    );
 
     return res.json({
       success: true,
-      message: `Welcome back, ${user.name}!`,
-      token,
-      user: {
-        id: userId,
-        name: user.name,
-        rollNumber: user.rollNumber,
-        email: user.email,
-        department: user.department,
-        phoneNumber: user.phoneNumber,
-        role: user.role || 'student'
-      }
+      otpRequired: true,
+      email: user.email,
+      otpSessionToken,
+      emailSent,
+      message: emailSent
+        ? `OTP sent to ${user.email}. Please check your inbox.`
+        : 'SMTP is not configured yet. Check the server terminal for your 6-digit OTP.'
     });
   } catch (error) {
     console.error('Login error:', error);
@@ -173,108 +212,97 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// ==================== SEND OTP ====================
-// POST /api/auth/send-otp
-router.post('/send-otp', async (req, res) => {
-  try {
-    const { identifier, purpose = 'login' } = req.body;
-
-    if (!identifier || !identifier.trim()) {
-      return res.status(400).json({ success: false, message: 'Please provide your registered Roll Number or Email.' });
-    }
-
-    let targetEmail = identifier.trim().toLowerCase();
-    let targetName = 'Student';
-
-    // If identifier is not already an email, look up user
-    if (!targetEmail.includes('@')) {
-      const user = await findUserByEmailOrRoll(identifier);
-      if (!user) {
-        return res.status(404).json({ success: false, message: 'No registered student found with Roll Number: ' + identifier });
-      }
-      targetEmail = user.email.toLowerCase();
-      targetName = user.name;
-    } else {
-      const user = await findUserByEmailOrRoll(targetEmail);
-      if (user) targetName = user.name;
-    }
-
-    // Generate cryptographic 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-
-    // Persist OTP with 10 min expiry
-    await saveOtp({ email: targetEmail, otp, purpose });
-
-    // Send email
-    const emailResult = await sendOtpEmail({
-      toEmail: targetEmail,
-      otp,
-      purpose,
-      userName: targetName
-    });
-
-    return res.json({
-      success: true,
-      message: `A 6-digit OTP has been sent to ${targetEmail}. (Valid for 10 minutes)`,
-      email: targetEmail,
-      // For instant dev feedback if SMTP not configured:
-      devPreviewOtp: emailResult.simulated ? otp : undefined
-    });
-  } catch (error) {
-    console.error('Error generating/sending OTP:', error);
-    return res.status(500).json({ success: false, message: 'Failed to send OTP: ' + error.message });
-  }
-});
-
-// ==================== VERIFY OTP & LOGIN ====================
-// POST /api/auth/verify-otp-login
-router.post('/verify-otp-login', async (req, res) => {
+// POST /api/auth/verify-otp (Step 2: Verify OTP and issue JWT)
+router.post('/verify-otp', async (req, res) => {
   try {
     const { email, otp } = req.body;
 
     if (!email || !otp) {
-      return res.status(400).json({ success: false, message: 'Please provide both email and 6-digit OTP.' });
-    }
-
-    const verification = await verifyOtp({ email, otp, purpose: 'login' });
-    if (!verification.valid) {
-      return res.status(400).json({ success: false, message: verification.message });
-    }
-
-    // OTP is valid! Find user
-    const user = await findUserByEmailOrRoll(email);
-    if (!user) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'OTP verified, but student record not found. Please register first.' 
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter the 6-digit OTP sent to your email.'
       });
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+    const result = verifyOtp(normalizedEmail, otp);
+
+    if (!result.valid) {
+      return res.status(401).json({
+        success: false,
+        message: result.message
+      });
+    }
+
+    let user = await findUserByEmailOrRoll(normalizedEmail);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User account not found.' });
+    }
+
+    if (isAdminEmail(normalizedEmail) && user.role !== 'admin') {
+      const updated = await updateUserRole(user._id || user.id, 'admin');
+      if (updated) user = updated;
+    }
+
     const token = generateToken(user);
-    const userId = user._id || user.id;
 
     return res.json({
       success: true,
-      message: `OTP verified! Welcome back, ${user.name}!`,
+      message: `Welcome back, ${user.name}!`,
       token,
-      user: {
-        id: userId,
-        name: user.name,
-        rollNumber: user.rollNumber,
-        email: user.email,
-        department: user.department,
-        phoneNumber: user.phoneNumber,
-        role: user.role || 'student'
-      }
+      user: formatUserResponse(user)
     });
   } catch (error) {
-    console.error('Error verifying OTP login:', error);
+    console.error('OTP verification error:', error);
     return res.status(500).json({ success: false, message: 'Server error during OTP verification: ' + error.message });
   }
 });
 
-// ==================== GET PROFILE ====================
-// GET /api/auth/me
+// POST /api/auth/resend-otp
+router.post('/resend-otp', async (req, res) => {
+  try {
+    const { otpSessionToken } = req.body;
+    if (!otpSessionToken) {
+      return res.status(400).json({ success: false, message: 'Session expired. Please sign in again.' });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(otpSessionToken, getJwtSecret());
+    } catch {
+      return res.status(401).json({ success: false, message: 'OTP session expired. Please sign in again.' });
+    }
+
+    if (decoded.purpose !== 'otp_resend' || !decoded.email) {
+      return res.status(401).json({ success: false, message: 'Invalid OTP session.' });
+    }
+
+    const user = await findUserByEmailOrRoll(decoded.email);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    const otp = createOtp(user.email, user._id || user.id);
+    const mailResult = await sendLoginOtpEmail({
+      to: user.email,
+      name: user.name,
+      otp
+    });
+
+    return res.json({
+      success: true,
+      emailSent: mailResult.sent,
+      message: mailResult.sent
+        ? `A new OTP has been sent to ${user.email}.`
+        : 'SMTP is not configured yet. Check the server terminal for your new 6-digit OTP.'
+    });
+  } catch (error) {
+    console.error('Resend OTP error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to resend OTP: ' + error.message });
+  }
+});
+
+// GET /api/auth/me (Get profile)
 router.get('/me', authMiddleware, async (req, res) => {
   try {
     const user = await findUserById(req.user.id);

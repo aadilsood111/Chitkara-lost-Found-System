@@ -25,7 +25,7 @@ The **Chitkara Lost & Found System** is a unified campus portal engineered for s
 
 1. **Official Chitkara Chalkpad ERP Themed Login**
    - Signature Chitkara Red branding (`#C4161C`) with official university logo.
-   - Authentication via Student Roll Number (e.g. `2410991201`) or Chitkara Email (`@chitkara.edu.in`).
+   - Authentication via Student Roll Number or Chitkara Email (`@chitkara.edu.in`).
    - Institute and Academic Session selectors (CUIET, Session 2025-2026).
    - Pre-configured 1-click demo logins for viva evaluators.
 
@@ -57,13 +57,15 @@ The **Chitkara Lost & Found System** is a unified campus portal engineered for s
 ## 💻 How to Run the Project
 
 ### Quick Launch (Windows)
-Double-click `start-dev.bat` in the project root folder. It starts both the backend server and frontend client automatically.
+Double-click `start-dev.bat` in the project root folder. It creates `server/.env` from the example configuration if needed, then starts both the backend server and frontend client automatically. Replace the example `JWT_SECRET` with a private random value before using the app beyond a local demo.
 
 ### Manual Launch
 
 #### 1. Start the Backend Server (Port 5000)
 ```powershell
 cd server
+Copy-Item .env.example .env
+# Set JWT_SECRET in .env to a private random value.
 npm install
 npm run dev
 ```
@@ -82,9 +84,9 @@ Open browser: `http://localhost:5173`
 ## 🔑 Demo Credentials (1-Click Login on Screen)
 | Student Name | Roll Number | Chitkara Email | Password |
 | :--- | :--- | :--- | :--- |
-| **Aadil Sood** | `2410991201` | `aadil.sood@chitkara.edu.in` | `password123` |
-| **Rohit Sharma** | `2410991202` | `rohit.cuiet@chitkara.edu.in` | `password123` |
-| **Simran Kaur** | `2410991203` | `simran.k@chitkara.edu.in` | `password123` |
+| **Alex Morgan** | `2400000001` | `alex.morgan@example.com` | `password123` |
+| **Jordan Lee** | `2400000002` | `jordan.lee@example.com` | `password123` |
+| **Taylor Kim** | `2400000003` | `taylor.kim@example.com` | `password123` |
 
 ---
 

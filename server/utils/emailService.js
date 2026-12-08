@@ -1,197 +1,123 @@
 const nodemailer = require('nodemailer');
 
-// Create transporter if credentials provided
+const isSmtpConfigured = () => {
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  if (!user || !pass) return false;
+  if (user.includes('your-email') || pass.includes('your-16-char')) return false;
+  return true;
+};
+
 const createTransporter = () => {
-  const user = process.env.EMAIL_USER;
-  const pass = process.env.EMAIL_PASS;
+  const port = Number(process.env.SMTP_PORT || 587);
+  const secure = process.env.SMTP_SECURE === 'true' || port === 465;
 
-  if (user && pass) {
-    return nodemailer.createTransport({
-      service: process.env.EMAIL_SERVICE || 'gmail',
-      auth: { user, pass }
-    });
-  }
-  return null;
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port,
+    secure,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS
+    }
+  });
+};
+
+const getFromAddress = () => {
+  return process.env.SMTP_FROM || `"Chitkara Lost & Found" <${process.env.SMTP_USER}>`;
 };
 
 /**
- * Send Chitkara Branded Welcome Email
+ * Send a welcome email when a student registers.
  */
-const sendWelcomeEmail = async ({ toEmail, userName, rollNumber, department }) => {
+const sendWelcomeEmail = async ({ to, name, rollNumber }) => {
+  if (!isSmtpConfigured()) {
+    console.warn(`⚠️ [Email] SMTP not configured in .env. Skipping welcome email to ${to}.`);
+    return { sent: false, reason: 'SMTP_NOT_CONFIGURED' };
+  }
+
   const transporter = createTransporter();
-  const subject = 'Welcome to Chitkara University Lost & Found Portal';
+  const portalUrl = process.env.CLIENT_URL || 'http://localhost:5173';
 
   const html = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <style>
-        body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 20px; }
-        .container { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
-        .header { background: #C4161C; padding: 24px; text-align: center; color: white; }
-        .header h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: 1px; }
-        .header p { margin: 4px 0 0; font-size: 11px; opacity: 0.9; }
-        .content { padding: 30px; color: #1e293b; line-height: 1.6; }
-        .welcome-card { background: #fef2f2; border-left: 4px solid #C4161C; padding: 16px; border-radius: 6px; margin: 20px 0; }
-        .details-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin: 20px 0; font-size: 13px; }
-        .footer { background: #0f172a; padding: 20px; text-align: center; color: #94a3b8; font-size: 11px; }
-        .cta-btn { display: inline-block; background: #C4161C; color: #ffffff !important; padding: 12px 28px; border-radius: 8px; font-weight: bold; text-decoration: none; margin-top: 15px; }
-      </style>
-    </head>
-    <body>
-      <div class="container">
-        <div class="header">
-          <h1>CHITKARA UNIVERSITY</h1>
-          <p>LOST & FOUND CAMPUS NETWORK • RAJPURA, PUNJAB</p>
-        </div>
-        <div class="content">
-          <h2>Welcome, ${userName}! 🎓</h2>
-          <p>Your student profile has been registered on the <strong>Chitkara Lost & Found System</strong>.</p>
-          
-          <div class="welcome-card">
-            <strong style="color: #C4161C;">Official Student Portal Access Granted</strong>
-            <p style="margin: 4px 0 0; font-size: 13px; color: #7f1d1d;">
-              You can now report lost belongings, browse found items across campus blocks (Edison, Galileo, Square One, Library), and chat safely with finders.
-            </p>
-          </div>
-
-          <div class="details-box">
-            <div><strong>Student Name:</strong> ${userName}</div>
-            <div><strong>Roll Number:</strong> ${rollNumber || 'N/A'}</div>
-            <div><strong>Email:</strong> ${toEmail}</div>
-            <div><strong>Department:</strong> ${department || 'CUIET'}</div>
-          </div>
-
-          <p style="font-size: 13px; color: #475569;">
-            <strong>Campus Safety Tip:</strong> When claiming a found item, always provide specific identifying marks (such as wallpaper, stickers, or serial numbers) before scheduling a handover at campus security or reception desks.
-          </p>
-
-          <div style="text-align: center;">
-            <a href="${process.env.CLIENT_URL || 'http://localhost:5173'}" class="cta-btn">Access Student Portal</a>
-          </div>
-        </div>
-        <div class="footer">
-          <p>Chitkara University, Punjab Campus • NH-64, Rajpura, Patiala, Punjab - 140401</p>
-          <p>Course: 24CAI0303 Back End Engineering | Automated Student Notification Service</p>
-        </div>
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;">
+      <div style="background-color: #C4161C; color: #ffffff; padding: 20px 24px;">
+        <h2 style="margin: 0; font-size: 20px;">Chitkara University • Lost &amp; Found Portal</h2>
+        <p style="margin: 4px 0 0; font-size: 12px; color: #fecaca;">Rajpura Campus, Punjab</p>
       </div>
-    </body>
-    </html>
+      <div style="padding: 24px; color: #1e293b; line-height: 1.6;">
+        <p>Hi <strong>${name}</strong>,</p>
+        <p>Welcome to the <strong>Chitkara University Lost &amp; Found Digital Desk</strong>! Your student account has been successfully registered.</p>
+        <div style="background-color: #f8fafc; border-left: 4px solid #C4161C; padding: 12px 16px; margin: 16px 0; font-size: 14px;">
+          <div><strong>Email:</strong> ${to}</div>
+          <div><strong>Roll Number:</strong> ${rollNumber}</div>
+        </div>
+        <p>You can now sign in using your Chitkara email, password, and email OTP verification to report lost or found items and chat securely with fellow students.</p>
+        <p style="margin-top: 20px;">
+          <a href="${portalUrl}" style="display: inline-block; background-color: #C4161C; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 6px; font-weight: bold; font-size: 14px;">Open Lost &amp; Found Portal</a>
+        </p>
+      </div>
+      <div style="background-color: #f1f5f9; padding: 12px 24px; font-size: 11px; color: #64748b; text-align: center;">
+        Chitkara University, Punjab Campus • NH-64, Rajpura, Punjab - 140401
+      </div>
+    </div>
   `;
 
-  if (transporter) {
-    try {
-      await transporter.sendMail({
-        from: process.env.EMAIL_FROM || '"Chitkara Lost & Found" <noreply@chitkara.edu.in>',
-        to: toEmail,
-        subject,
-        html
-      });
-      console.log(`✅ Welcome email delivered to: ${toEmail}`);
-      return { sent: true };
-    } catch (err) {
-      console.error(`❌ Failed to send welcome email via SMTP:`, err.message);
-      return { sent: false, error: err.message };
-    }
-  } else {
-    console.log(`
-======================================================================
-📧 [DEV SIMULATOR] WELCOME EMAIL (No SMTP configured in .env)
-To: ${toEmail}
-Subject: ${subject}
-Student: ${userName} (Roll: ${rollNumber})
-Portal URL: ${process.env.CLIENT_URL || 'http://localhost:5173'}
-======================================================================
-    `);
-    return { sent: true, simulated: true };
-  }
+  await transporter.sendMail({
+    from: getFromAddress(),
+    to,
+    subject: 'Welcome to Chitkara University Lost & Found Portal',
+    text: `Hi ${name},\n\nWelcome to the Chitkara University Lost & Found Portal! Your account (${rollNumber}) has been registered.\n\nVisit: ${portalUrl}`,
+    html
+  });
+
+  return { sent: true };
 };
 
 /**
- * Send Chitkara Branded OTP Email
+ * Send a 6-digit login OTP email.
  */
-const sendOtpEmail = async ({ toEmail, otp, purpose = 'login', userName = 'Student' }) => {
+const sendLoginOtpEmail = async ({ to, name, otp }) => {
+  if (!isSmtpConfigured()) {
+    console.warn(`⚠️ [Email] SMTP not configured in .env. [DEV OTP] Login OTP for ${to}: ${otp}`);
+    return { sent: false, reason: 'SMTP_NOT_CONFIGURED' };
+  }
+
   const transporter = createTransporter();
-  const subject = `Your One-Time Password (OTP) for Chitkara Portal: ${otp}`;
 
   const html = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <style>
-        body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 20px; }
-        .container { max-width: 540px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
-        .header { background: #C4161C; padding: 20px; text-align: center; color: white; }
-        .header h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: 1px; }
-        .header p { margin: 3px 0 0; font-size: 10px; opacity: 0.9; }
-        .content { padding: 30px; color: #1e293b; text-align: center; }
-        .otp-box { background: #fef2f2; border: 2px dashed #C4161C; border-radius: 10px; padding: 18px; margin: 24px auto; max-width: 280px; }
-        .otp-code { font-size: 32px; font-weight: 900; letter-spacing: 8px; color: #C4161C; margin: 0; }
-        .expiry { color: #dc2626; font-size: 12px; font-weight: bold; margin-top: 8px; }
-        .footer { background: #0f172a; padding: 16px; text-align: center; color: #94a3b8; font-size: 11px; }
-      </style>
-    </head>
-    <body>
-      <div class="container">
-        <div class="header">
-          <h1>CHITKARA UNIVERSITY</h1>
-          <p>SECURE CAMPUS AUTHENTICATION DESK</p>
-        </div>
-        <div class="content">
-          <h2 style="margin-top: 0; color: #0f172a;">Student Identity Verification</h2>
-          <p style="font-size: 13px; color: #64748b;">
-            Use the following 6-digit One-Time Password (OTP) to ${purpose === 'login' ? 'sign in to your' : 'verify your'} Chitkara Lost & Found account:
-          </p>
-          
-          <div class="otp-box">
-            <p class="otp-code">${otp}</p>
-            <div class="expiry">⏱️ Valid for 10 minutes only</div>
-          </div>
-
-          <p style="font-size: 12px; color: #94a3b8; margin-top: 20px;">
-            If you did not request this OTP, please ignore this email. Never share your OTP with anyone on or off campus.
-          </p>
-        </div>
-        <div class="footer">
-          <p>Chitkara University, Punjab Campus • NH-64, Rajpura, Patiala, Punjab - 140401</p>
-          <p>Official Authentication Service</p>
-        </div>
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;">
+      <div style="background-color: #C4161C; color: #ffffff; padding: 20px 24px;">
+        <h2 style="margin: 0; font-size: 20px;">Chitkara University • Login Verification</h2>
+        <p style="margin: 4px 0 0; font-size: 12px; color: #fecaca;">One-Time Password (OTP)</p>
       </div>
-    </body>
-    </html>
+      <div style="padding: 24px; color: #1e293b; line-height: 1.6;">
+        <p>Hi <strong>${name}</strong>,</p>
+        <p>Use the following One-Time Password (OTP) to complete your sign-in to the Chitkara Lost &amp; Found Portal:</p>
+        <div style="text-align: center; margin: 24px 0;">
+          <span style="display: inline-block; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #C4161C; background-color: #fef2f2; border: 1px dashed #C4161C; padding: 12px 24px; border-radius: 8px;">${otp}</span>
+        </div>
+        <p style="font-size: 13px; color: #475569;">This OTP is valid for <strong>5 minutes</strong>. If you did not attempt to sign in, please ignore this email.</p>
+      </div>
+      <div style="background-color: #f1f5f9; padding: 12px 24px; font-size: 11px; color: #64748b; text-align: center;">
+        Chitkara University, Punjab Campus • NH-64, Rajpura, Punjab - 140401
+      </div>
+    </div>
   `;
 
-  if (transporter) {
-    try {
-      await transporter.sendMail({
-        from: process.env.EMAIL_FROM || '"Chitkara Lost & Found" <noreply@chitkara.edu.in>',
-        to: toEmail,
-        subject,
-        html
-      });
-      console.log(`✅ OTP email sent to ${toEmail}: ${otp}`);
-      return { sent: true };
-    } catch (err) {
-      console.error(`❌ Failed to send OTP email via SMTP:`, err.message);
-      return { sent: false, error: err.message };
-    }
-  } else {
-    console.log(`
-======================================================================
-🔑 [DEV SIMULATOR] STUDENT OTP EMAIL (No SMTP configured in .env)
-To: ${toEmail}
-Subject: ${subject}
-🔐 6-DIGIT OTP: [ ${otp} ] (Valid for 10 minutes)
-Purpose: ${purpose}
-======================================================================
-    `);
-    return { sent: true, simulated: true, otp };
-  }
+  await transporter.sendMail({
+    from: getFromAddress(),
+    to,
+    subject: `${otp} is your Chitkara Lost & Found Login OTP`,
+    text: `Hi ${name},\n\nYour Chitkara Lost & Found login OTP is: ${otp}\n\nThis code is valid for 5 minutes.`,
+    html
+  });
+
+  return { sent: true };
 };
 
 module.exports = {
+  isSmtpConfigured,
   sendWelcomeEmail,
-  sendOtpEmail
+  sendLoginOtpEmail
 };

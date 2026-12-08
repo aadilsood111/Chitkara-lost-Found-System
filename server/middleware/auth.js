@@ -8,7 +8,10 @@ const authMiddleware = (req, res, next) => {
     }
 
     const token = authHeader.split(' ')[1];
-    const secret = process.env.JWT_SECRET || 'chitkara_lost_and_found_secret_key_2026_cuiet';
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+      return res.status(500).json({ success: false, message: 'Server authentication is not configured.' });
+    }
 
     const decoded = jwt.verify(token, secret);
     req.user = decoded;
@@ -18,23 +21,4 @@ const authMiddleware = (req, res, next) => {
   }
 };
 
-const adminMiddleware = (req, res, next) => {
-  authMiddleware(req, res, () => {
-    const isAdmin = req.user && (
-      req.user.role === 'admin' || 
-      (req.user.email && req.user.email.toLowerCase() === 'admin@chitkara.edu.in')
-    );
-
-    if (!isAdmin) {
-      return res.status(403).json({ 
-        success: false, 
-        message: 'Access denied: Chitkara Administrator privileges required.' 
-      });
-    }
-    next();
-  });
-};
-
 module.exports = authMiddleware;
-module.exports.authMiddleware = authMiddleware;
-module.exports.adminMiddleware = adminMiddleware;

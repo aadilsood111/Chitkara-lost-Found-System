@@ -25,6 +25,12 @@ if not exist "client\node_modules\" (
     echo [2/3] Frontend dependencies already installed.
 )
 
+if not exist "server\.env" (
+    copy "server\.env.example" "server\.env" >nul
+    echo Created server\.env from the example configuration.
+    echo Replace its JWT_SECRET before using the app beyond a local demo.
+)
+
 echo.
 echo [3/3] Launching Backend Server and Frontend Client...
 echo.
