@@ -6,7 +6,9 @@ const LostItem = require('../models/LostItem');
 const FoundItem = require('../models/FoundItem');
 const Chat = require('../models/Chat');
 
-const DATA_FILE = path.join(__dirname, 'store.json');
+const DATA_FILE = process.env.VERCEL
+  ? path.join('/tmp', 'store.json')
+  : path.join(__dirname, 'store.json');
 
 // Initialize empty store if local fallback file doesn't exist
 const getInitialData = () => {
