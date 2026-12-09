@@ -30,6 +30,20 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Ensure DB is connected (important for Vercel serverless cold starts)
+let dbInitPromise = null;
+const ensureDbConnected = () => {
+  if (!dbInitPromise) {
+    dbInitPromise = connectDB();
+  }
+  return dbInitPromise;
+};
+
+app.use(async (req, res, next) => {
+  await ensureDbConnected();
+  next();
+});
+
 // Serve static uploads
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
@@ -105,16 +119,20 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 5000;
 
-// Connect DB & start server
-connectDB().then(() => {
-  server.listen(PORT, () => {
-    console.log(`
+// Connect DB & start server (skip listen on Vercel serverless)
+if (!process.env.VERCEL) {
+  ensureDbConnected().then(() => {
+    server.listen(PORT, () => {
+      console.log(`
 ================================================================
 🎓 CHITKARA UNIVERSITY - LOST & FOUND CAMPUS PORTAL
 📍 Campus: Chandigarh-Patiala National Highway (NH-64), Rajpura
 🚀 Backend REST API & Socket.io Server running on port: ${PORT}
 🔗 Health Check: http://localhost:${PORT}/api/health
 ================================================================
-    `);
+      `);
+    });
   });
-});
+}
+
+module.exports = app;
