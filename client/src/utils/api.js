@@ -1,7 +1,15 @@
 import axios from 'axios';
 
+export const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
+export const getAssetUrl = (assetPath) => {
+  if (!assetPath) return '';
+  if (/^https?:\/\//i.test(assetPath)) return assetPath;
+  return `${API_BASE}${assetPath}`;
+};
+
 const api = axios.create({
-  baseURL: '/api'
+  baseURL: `${API_BASE}/api`
 });
 
 // Attach Authorization token to every request if present

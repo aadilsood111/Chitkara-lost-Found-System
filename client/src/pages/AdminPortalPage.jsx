@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import api from '../utils/api';
+import api, { getAssetUrl } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import {
   ShieldCheck,
@@ -687,7 +687,7 @@ const AdminPortalPage = () => {
 
             {selectedItem.imageUrl && (
               <img
-                src={`http://localhost:5000${selectedItem.imageUrl}`}
+                src={getAssetUrl(selectedItem.imageUrl)}
                 alt={selectedItem.title}
                 className="w-full h-48 object-cover rounded-xl mb-4 border border-slate-200"
               />

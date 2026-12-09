@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
+import { API_BASE } from '../utils/api';
 
 const SocketContext = createContext();
 
@@ -11,7 +12,7 @@ export const SocketProvider = ({ children }) => {
 
   useEffect(() => {
     // Connect to server socket
-    const socketInstance = io('/', {
+    const socketInstance = io(API_BASE || '/', {
       transports: ['websocket', 'polling']
     });
 
