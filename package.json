@@ -6,6 +6,7 @@
     "server": "cd server && npm run dev",
     "client": "cd client && npm run dev",
     "dev": "npm run server",
+    "start": "node server/server.js",
     "build": "cd client && npm install && npm run build",
     "install:all": "cd server && npm install && cd ../client && npm install"
   },
